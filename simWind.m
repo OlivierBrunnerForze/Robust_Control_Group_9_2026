@@ -54,5 +54,3 @@ end
 
 end
 
-
-Test = simWind(FWT, K, type)
