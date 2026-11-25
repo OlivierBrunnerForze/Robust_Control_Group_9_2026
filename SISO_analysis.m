@@ -1,7 +1,8 @@
 %% Response stp function open loop
 G = -FWT(1, 1);
+
 K = tf(0);
-simWind(FWT, K, 'step')
+simWind(FWT, K, 'step');
 
 %% 
 
@@ -30,28 +31,24 @@ ylabel('Imaginary Axis');
 title('Pole-Zero Map - SISO');
 %% 
 s = tf('s');
-Ki = 0.01;
-Kp = 5;
+Ki = 1;
+Kp = 0;
 K = Kp + Ki/s;
 
 L = G * K;
+S = (1 + L)^-1;
+
+figure;
+bodemag(S,L);
+grid on;
+hold on;
+
+yline(-3,'r--','-3 dB');
+legend('S','L','Location','best');
+title('Sensitivity and Loop Transfer Function - SISO');
 
 figure;
 bode(L);
 grid on;
-title('L Bode Plot - SISO');
-margin(L);
-
-S = (1 + L)^-1;
-
-figure;
-bode(S);
-grid on;
-title('Sensitiviy Bode Plot - SISO');
-margin(S);
-dcgain(S)
-
-
-
-
-% simWind(FWT, K, "step")
+title('Bode plot - SISO');
+%simWind(FWT, K, "step");
