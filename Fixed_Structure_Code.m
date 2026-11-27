@@ -8,7 +8,7 @@ s = tf('s');
 Kp1 = realp('Kp1', 1);
 Ki1 = realp('Ki1', 1);
 Kd1 = realp('Kd1', 1);
-Tf1 = realp('Tf1', 1);
+Tf1 = realp('Tf1', 1);      %time constant of derivative filter
 
 Kp2 = realp('Kp2', 1);
 Kp3 = realp('Kp3', 1);

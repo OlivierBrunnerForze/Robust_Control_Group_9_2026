@@ -40,11 +40,11 @@ switch type
         step(P_sim)
         title('Disturbance rejection: Step response')
     case 'wn'
-        dt      = 0.05;
-        t_end   = 500;  % seconds
-
-        t  = 0:dt:t_end;
-        wn = 0.5*randn(numel(t), 1);
+        dt    = 0.05;                     % 20 Hz sampling
+        t_end = 500;                      % seconds
+        
+        t  = 0:dt:t_end;                  % 10 001 time points
+        wn = 0.5*randn(numel(t), 1);      % one random wind value per time point
         lp = lsimplot(P_sim, wn, t);
         lp.InputVisible = 'off';
         title('Disturbance rejection: White noise response')
