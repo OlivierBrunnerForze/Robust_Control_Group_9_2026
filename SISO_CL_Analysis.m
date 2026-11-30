@@ -137,17 +137,26 @@ legend({'S', 'L', 'T', '0 dB', '-3 dB', '\omega_B', '\omega_c', '\omega_{BT}'}, 
 %% 4. Frequency Domain analysis
 % Bode of L
 figure;
-margin(L); grid on                          %Plot Bode of L and print PM and GM in title
+margin(L);
+setoptions(gcr, 'Grid', 'on', ...
+    'PhaseMatching', 'on', ...
+    'PhaseMatchingFreq', 1e-3, ...
+    'PhaseMatchingValue', 360);
 title('Bode plot of L with margins');
 
+% h = bodeplot(L, opts);
+% h.Characteristics.MinimumStabilityMargins.Visible = 'on';
+% title('Bode plot of L with margins');
 
 % Nyquist of L for stability margins
 Ms_chosen = getPeakGain(S);
 figure;
 nyquist(L, w); hold on; grid on
-th = linspace(0, 2*pi, 200);
-axis([-2 1.5 -2.5 2.5])                  % zoom in around -1
+%th = linspace(0, 2*pi, 200);
+axis([-2 1.5 -2 2])                  % zoom in around -1
 title(sprintf('Nyquist of L'));
+[Gm,Pm,Wcg,Wcp] = margin(L);
+fprintf('Gain margin of Closed-loop system is: %.3f \n', Gm);
 
 % Check frequency domain requirements
 % 1. Small settling time: time to stay within +-band
