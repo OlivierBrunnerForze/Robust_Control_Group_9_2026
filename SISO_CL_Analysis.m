@@ -20,7 +20,7 @@ w       = logspace(-3, 2, 4000);         % Grid for Bode plots
 
 m = numel(Kp_list);
 n = numel(Ki_list);
-ts = nan(m,n); Ms = ts; Mt = ts; wc = ts; PM = ts; wB = ts;     %set up results table (mxn)
+ts = nan(m,n); Ms = ts; Mt = ts; wc = ts; PM = ts; wB = ts; wBT = ts;     %set up results table (mxn)
 stab = false(m,n);                       % system must be stable and Ms <= 2
 
 for j = 1:m
@@ -30,7 +30,7 @@ for j = 1:m
         L = G*K;
         S = feedback(1, L);                  % = 1/(1+L), minimal realisation
         T = feedback(L, 1);                  % = L/(1+L)
-        if ~isstable(S), continue; end
+        if ~isstable(S) && ~isstable(T), continue; end
 
         Ms(j,k) = getPeakGain(S);
         if Ms(j,k) > Ms_max
@@ -42,8 +42,11 @@ for j = 1:m
 
         Mt(j,k) = getPeakGain(T);
         magS  = squeeze(abs(freqresp(S, w)));           % |S| vs frequency omega
+        magT  = squeeze(abs(freqresp(T, w)));           % |T| vs frequency omega
         iB    = find(magS >= 1/sqrt(2), 1, 'first');   % |S| crosses -3 dB
+        iBT    = find(magT <= 1/sqrt(2), 1, 'first');   % |T| crosses -3 dB
         if ~isempty(iB), wB(j,k) = w(iB); end           % Remains NaN if |S| doesn't cross -3 dB  
+        if ~isempty(iBT), wBT(j,k) = w(iBT); end           % Remains NaN if |T| doesn't cross -3 dB  
 
         am = allmargin(L);                   % |L| can cross 0 dB more than once
         if ~isempty(am.PMFrequency)
@@ -62,12 +65,12 @@ end
 
 % Results table; each row is Kp and Ki pair
 [KI, KP] = meshgrid(Ki_list, Kp_list);   
-res = table(KP(:), KI(:), stab(:), wc(:), PM(:), Ms(:), Mt(:), wB(:), ts(:), ...
-    'VariableNames', {'Kp','Ki','ok','wc','PM_deg','Ms','Mt','wB','ts_s'});
+res = table(KP(:), KI(:), stab(:), wc(:), PM(:), Ms(:), Mt(:), wB(:), wBT(:), ts(:), ...
+    'VariableNames', {'Kp','Ki','ok','wc','PM_deg','Ms','Mt','wB','wBT','ts_s'});
 disp(sortrows(res(res.ok,:), 'ts_s'))    % valid designs, fastest first
 
 %% 2) Overlay |S| and the wind response: one tile per Kp, one line per Ki
-figure('Name','Best response per Kp'); tlY = tiledlayout('flow');
+figure('Name','Best response per Kp');
 axY = axes; 
 hold(axY, 'on'); 
 grid(axY, 'on');
@@ -112,11 +115,24 @@ L  = G*K;  S = feedback(1, L);  T = feedback(L, 1);
 fprintf('\nChosen Kp = %.2f, Ki = %.2f, stable = %d, Ms = %.2f\n', ...
     Kp, Ki, isstable(S), getPeakGain(S));
 
+% Performance: Frequency domain
+wB_best  = wB(jBest, kBest);
+wc_best  = wc(jBest, kBest);
+wBT_best = wBT(jBest, kBest);
 figure;
 bodemag(S, L, T, w); grid on; hold on
-yline(-3, 'r--', '-3 dB');
-legend('S', 'L', 'T', 'Location', 'best');
-title(sprintf('S, L and T - K_p = %.2f, K_i = %.2f', Kp, Ki));
+yline(0,  'k:',  'DisplayName', '0 dB');
+yline(-3, 'r--', 'DisplayName', '-3 dB');
+
+xline(wB_best,  'b--', 'DisplayName', '\omega_B');
+xline(wc_best,  'g--', 'DisplayName', '\omega_c');
+xline(wBT_best, 'm--', 'DisplayName', '\omega_{BT}');
+
+title({sprintf('S, L and T - K_p = %.2f, K_i = %.2f', Kp, Ki), ...
+    sprintf('\\omega_B = %.3f rad/s,  \\omega_c = %.3f rad/s,  \\omega_{BT} = %.3f rad/s', ...
+    wB_best, wc_best, wBT_best)});
+legend({'S', 'L', 'T', '0 dB', '-3 dB', '\omega_B', '\omega_c', '\omega_{BT}'}, ...
+    'Location', 'best');
 
 %% 4. Frequency Domain analysis
 % Bode of L
@@ -135,10 +151,10 @@ title(sprintf('Nyquist of L'));
 
 % Check frequency domain requirements
 % 1. Small settling time: time to stay within +-band
-fprintf('Settling time (+-%.2f rad/s): %.1f s\n', band, t(min(idx+1, numel(t))));
-% 2. No steady state error
 y   = lsim(minreal(S*Gd, [], false), ones(size(t)), t);
 idx = find(abs(y) > band, 1, 'last');
+fprintf('Settling time (+-%.2f rad/s): %.1f s\n', band, t(min(idx+1, numel(t))));
+% 2. No steady state error
 fprintf('S(0) = %.2e  with  steady-state error for 1 m/s wind step = %.2e rad/s\n', ...
     dcgain(S), dcgain(S*Gd));
 
