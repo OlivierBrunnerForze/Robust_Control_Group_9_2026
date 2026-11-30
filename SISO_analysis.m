@@ -1,4 +1,5 @@
-close all
+clear; close all; clc;
+load('Assignment_Data_SC42145_2026.mat');  
 
 %% Response stp function open loop
 G = -FWT(1, 1);         % Pick transfer function for SISO (pitch, generator speed)
@@ -8,7 +9,7 @@ simWind(FWT, K, 'step');
 H = tf(G);
 
 disp('The system transfer function:')
-disp(H)_n
+disp(H)
 
 %% 
 figure;
@@ -44,26 +45,3 @@ for k = 1:numel(lam)
         mat2str(abs(V(:,k)).'/max(abs(V(:,k))), 2));
 end
 % States: x1 = w_r, x2 = z1dot, x3 = z1 (tower), x4 = z2dot, x5 = z2 (platform)
-%% 
-s = tf('s');
-Ki = 1;
-Kp = 0;
-K = Kp + Ki/s;
-
-L = G * K;
-S = (1 + L)^-1;
-
-figure;
-bodemag(S,L);
-grid on;
-hold on;
-
-yline(-3,'r--','-3 dB');
-legend('S','L','Location','best');
-title('Sensitivity and Loop Transfer Function - SISO');
-
-figure;
-bode(L);
-grid on;
-title('Bode plot - SISO');
-%simWind(FWT, K, "step");
