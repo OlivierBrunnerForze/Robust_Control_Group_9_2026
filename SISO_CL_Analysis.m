@@ -166,8 +166,13 @@ fprintf('Settling time (+-%.2f rad/s): %.1f s\n', band, t(min(idx+1, numel(t))))
 % 2. No steady state error
 fprintf('S(0) = %.2e  with  steady-state error for 1 m/s wind step = %.2e rad/s\n', ...
     dcgain(S), dcgain(S*Gd));
+fprintf('L(0) = %.2e  \n', ...
+    dcgain(L));
 
-%% Resulting response plot for best comibation
+% Poles of disturbance path (Check if FVT applies or not)
+damp(minreal(S*Gd, [], false))       % closed-loop poles of the disturbance/ wind path
+
+%% Resulting response plot for best combination
 figure;
 simWind(FWT, K, 'step');
 
