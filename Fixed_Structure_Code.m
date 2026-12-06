@@ -1,7 +1,20 @@
-
+clear; close all; clc;
+load('Assignment_Data_SC42145_2026.mat'); 
 %% Fixed Structure MIMO Controller
 
 s = tf('s');
+
+% Weights (The same as used in section 1.2 and MIMO_mixed_sensitivity.m
+M  = 2.6;          
+A  = 1e-4;         
+wB = 0.3*2*pi;     
+
+Wp11 = (s/M + wB)/(s + wB*A);
+Wp = [Wp11 0;
+    0 0.1];
+Wu22 = (6e-3*s^2 + 7e-4*s + 5e-5) / (s^2 + 14e-4*s + 1e-6);
+Wu = [0.01 0;
+    0 Wu22];
 
 %% 1. Define tunable controller parameters
 
@@ -9,7 +22,7 @@ Kp1 = realp('Kp1', 1);
 Ki1 = realp('Ki1', 1);
 Kd1 = realp('Kd1', 1);
 Tf1 = realp('Tf1', 1);      %time constant of derivative filter
-
+Tf1.Minimum = 1e-4;         %Set minimum value for filter to prevent RHP pole
 Kp2 = realp('Kp2', 1);
 Kp3 = realp('Kp3', 1);
 
@@ -24,8 +37,10 @@ C_struct2 = Kp2;
 C_struct3 = Kp3;
 C_struct4 = Kp4 + Ki4/s;
 
-K_struct = [C_struct1, C_struct2;
-    C_struct3, C_struct4];
+% K_struct = [C_struct1, C_struct2;
+%     C_struct3, C_struct4];
+K_struct = [C_struct1, 0;
+    C_struct3, 0];
 
 
 %% 3. Create generalized plant
@@ -41,7 +56,7 @@ Wu_con.u = 'u';
 Wu_con.y = 'z2';
 
 % Floating Wind Turbine model
-G_con = FWT(:,1:2);
+G_con = -FWT(:,1:2);                           % [-] to match 1.2
 G_con.u = 'u';
 G_con.y = 'y_nom';
 
@@ -51,21 +66,36 @@ K_con.u = 'v';
 K_con.y = 'u';
 
 % Summing junction
-Sum_con = sumblk('v = y_nom + w', 2);
+% Sum_con = sumblk('v = y_nom + w', 2);
+Sum_con = sumblk('v = w - y_nom', 2);           %v = w - y_nom to match 1.2
 
 % Generalized plant
 P_con_hinf = connect(G_con, Wp_con, Wu_con, ...
     K_con, Sum_con, ...
     {'w'}, {'z1','z2'});
 
+size(P_con_hinf)                                   %Sanity check: expect 4 outputs, 2 inputs
+
+% 4. Check the interconnection with the Section 1.2 controller
+% N with K_hinf in place of K(theta) must give the same norm as hinfsyn.
+if ~exist('K_hinf', 'var')
+    P = connect(G_con, Wp_con, Wu_con, Sum_con, {'w','u'}, {'z1','z2','v'});
+    [K_hinf, ~, gam_hinf] = hinfsyn(minreal(P), 2, 2);
+end
+K_chk = K_hinf;  K_chk.u = 'v';  K_chk.y = 'u';
+N_chk = connect(G_con, Wp_con, Wu_con, K_chk, Sum_con, {'w'}, {'z1','z2'});
+fprintf('gamma hinfsyn: %.4f | norm(N) with K_hinf: %.4f (must be equal)\n', ...
+    gam_hinf, norm(N_chk, inf));
 
 %% 4. Structured controller synthesis
-
+rng(0)                          % Setting rng=0 makes starts reproducible
 opt = hinfstructOptions('Display', 'final', ...
     'RandomStart', 20);
 
-N_mimo_struct = hinfstruct(P_con_hinf, opt);
-
+% N_mimo_struct = hinfstruct(P_con_hinf, opt);
+[N_mimo_struct, gam_struct, info] = hinfstruct(P_con_hinf, opt);
+fprintf('gamma_struct = %.4f, gamma_opt = %.4f\n', gam_struct, gam_hinf);
+disp('Objective of each run:'); disp([info.Objective]')
 
 %% 5. Extract optimized controller gains
 
@@ -74,14 +104,24 @@ Ki1 = N_mimo_struct.Blocks.Ki1.Value;
 Kd1 = N_mimo_struct.Blocks.Kd1.Value;
 Tf1 = N_mimo_struct.Blocks.Tf1.Value;
 
-Kp2 = N_mimo_struct.Blocks.Kp2.Value;
+% Kp2 = N_mimo_struct.Blocks.Kp2.Value;
 Kp3 = N_mimo_struct.Blocks.Kp3.Value;
 
-Kp4 = N_mimo_struct.Blocks.Kp4.Value;
-Ki4 = N_mimo_struct.Blocks.Ki4.Value;
-
+% Kp4 = N_mimo_struct.Blocks.Kp4.Value;
+% Ki4 = N_mimo_struct.Blocks.Ki4.Value;
 
 %% 6. Reconstruct optimized MIMO controller
 
-K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1), Kp2;
-    Kp3, Kp4 + Ki4/s];
+% K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1), Kp2;
+%     Kp3, Kp4 + Ki4/s];
+K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1), 0;
+    Kp3, 0];
+showBlockValue(N_mimo_struct)                            % tuned parameter values
+K_mimo_struct_tf = minreal(tf(K_mimo_struct));            % readable form
+disp('Controller TFs:');
+disp(K_mimo_struct_tf);
+
+%% 7. Quick checks
+fprintf('Closed loop stable: %d\n', isstable(N_mimo_struct));
+simWind(FWT, K_mimo_struct, 'step');   % same convention, no sign change needed
+% Check tau_e returns to zero (no static contribution) in the step response.
