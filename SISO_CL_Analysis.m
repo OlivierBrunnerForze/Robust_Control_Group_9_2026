@@ -69,7 +69,7 @@ res = table(KP(:), KI(:), stab(:), wc(:), PM(:), Ms(:), Mt(:), wB(:), wBT(:), ts
     'VariableNames', {'Kp','Ki','ok','wc','PM_deg','Ms','Mt','wB','wBT','ts_s'});
 disp(sortrows(res(res.ok,:), 'ts_s'))    % valid designs, fastest first
 
-%% 2) Overlay |S| and the wind response: one tile per Kp, one line per Ki
+%% 2) Responses for different |S|
 figure('Name','Best response per Kp');
 axY = axes; 
 hold(axY, 'on'); 
@@ -102,7 +102,7 @@ ylabel(axY, '\omega_r (rad/s)');
 legend(axY, lg, 'Location', 'best');
 
 %% 3) Detailed plots for one (Kp, Ki) combination
-% Default: fastest valid design from the sweep. Overwrite to pick your own.
+% Fastest valid design from the sweep. 
 tsValid = ts;  
 tsValid(~stab) = Inf;                       % Select only from valid combinations
 [~, iBest] = min(tsValid(:));               % Return index for best combi
